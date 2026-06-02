@@ -1,0 +1,53 @@
+-- AFH Member Identity Schema
+-- Tables: members, member_profiles
+
+-- Sequence for generating AFH member IDs
+CREATE SEQUENCE IF NOT EXISTS member_seq
+  START WITH 1
+  INCREMENT BY 1
+  CACHE 1;
+
+-- Members table
+CREATE TABLE members (
+  id               UUID        NOT NULL DEFAULT gen_random_uuid(),
+  afh_member_id    TEXT        NOT NULL DEFAULT ('AFH' || LPAD(nextval('member_seq')::text, 8, '0')),
+  phone_number     TEXT        NOT NULL,
+  email            TEXT,
+  email_secondary  TEXT,
+  email_verified   BOOLEAN     NOT NULL DEFAULT false,
+  phone_verified   BOOLEAN     NOT NULL DEFAULT false,
+  is_active        BOOLEAN     NOT NULL DEFAULT true,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT members_pkey                  PRIMARY KEY (id),
+  CONSTRAINT members_afh_member_id_unique  UNIQUE (afh_member_id),
+  CONSTRAINT members_phone_number_unique   UNIQUE (phone_number),
+  CONSTRAINT members_email_unique          UNIQUE (email)
+);
+
+-- Member profiles table
+CREATE TABLE member_profiles (
+  member_id            UUID        NOT NULL,
+  full_name            TEXT,
+  gender               TEXT,
+  lgbtqia              BOOLEAN     NOT NULL DEFAULT false,
+  pwd                  BOOLEAN     NOT NULL DEFAULT false,
+  willing_to_relocate  BOOLEAN     NOT NULL DEFAULT false,
+  resume_url           TEXT,
+  date_of_birth        DATE,
+  city                 TEXT,
+  state                TEXT,
+  country              TEXT,
+  linkedin_url         TEXT,
+  current_company      TEXT,
+  current_designation  TEXT,
+  years_of_experience  NUMERIC,
+  profile_source       JSONB       NOT NULL DEFAULT '{}'::jsonb,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT member_profiles_pkey                      PRIMARY KEY (member_id),
+  CONSTRAINT member_profiles_member_id_members_id_fk  FOREIGN KEY (member_id)
+    REFERENCES members(id) ON DELETE CASCADE
+);
