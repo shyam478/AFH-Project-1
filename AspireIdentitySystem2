@@ -1,0 +1,70 @@
+-- AFH Member Identity Migration
+-- Tables: member_auth, member_sessions, member_activity_log, email_change_requests
+-- Assumes: members table already exists, pgcrypto extension available
+
+BEGIN;
+
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+ 1. member_auth
+
+CREATE TABLE IF NOT EXISTS member_auth (
+    member_uuid       UUID    PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+    password_hash     TEXT,
+    last_login_at     TIMESTAMPTZ,
+    failed_attempts   INTEGER NOT NULL DEFAULT 0,
+    locked_until      TIMESTAMPTZ,
+    reset_token_hash  TEXT,
+    reset_expires     TIMESTAMPTZ,
+    login_provider    TEXT,
+    provider_id       TEXT
+);
+
+-- ─────────────────────────────────────────────────────────────
+-- 2. member_sessions
+-- ─────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS member_sessions (
+    id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+    member_uuid   UUID        NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    token_hash    TEXT        UNIQUE NOT NULL,
+    expires_at    TIMESTAMPTZ NOT NULL,
+    created_at    TIMESTAMPTZ DEFAULT now(),
+    last_used_at  TIMESTAMPTZ,
+    ip_address    TEXT,
+    user_agent    TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_token_hash ON member_sessions (token_hash);
+CREATE INDEX IF NOT EXISTS idx_sessions_member     ON member_sessions (member_uuid);
+
+-- ─────────────────────────────────────────────────────────────
+-- 3. member_activity_log
+-- ─────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS member_activity_log (
+    id             BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    member_uuid    UUID        NOT NULL REFERENCES members(id),
+    activity_type  TEXT        NOT NULL,
+    entity_type    TEXT,
+    entity_id      INTEGER,
+    metadata       JSONB,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_activity_member ON member_activity_log (member_uuid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_activity_type   ON member_activity_log (activity_type);
+
+-- ─────────────────────────────────────────────────────────────
+-- 4. email_change_requests
+-- ─────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS email_change_requests (
+    id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+    member_uuid  UUID        NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    old_email    TEXT        NOT NULL,
+    new_email    TEXT        NOT NULL,
+    token_hash   TEXT        NOT NULL,
+    expires_at   TIMESTAMPTZ NOT NULL,
+    verified_at  TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+
